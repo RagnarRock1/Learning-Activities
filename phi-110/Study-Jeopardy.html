@@ -53,8 +53,10 @@
     .hud-item strong { font-family: 'Playfair Display', serif; font-size: 1.4rem; color: var(--gold-light); }
     
     /* Game Board */
-    .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: 100%; }
-    .category-header { background: var(--jeopardy-yellow); color: var(--dark-bg); padding: 14px 8px; text-align: center; font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: clamp(0.7rem,1.8vw,0.95rem); border-radius: var(--radius-sm); min-height: 64px; display: flex; align-items: center; justify-content: center; text-transform: uppercase; letter-spacing: 0.5px; }
+    .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
+    .category-header { background: var(--jeopardy-yellow); color: var(--dark-bg); padding: 14px 8px; text-align: center; font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: clamp(0.7rem,1.8vw,0.95rem); border-radius: var(--radius-sm); min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-transform: uppercase; letter-spacing: 0.5px; overflow-wrap: break-word; hyphens: auto; }
+    @media (max-width: 480px) { .category-header { font-size: 0.56rem; padding: 8px 2px; letter-spacing: 0; min-height: 70px; } .category-header .unit-tag { font-size: 0.85em; } }
+    .category-header .unit-tag { display: block; margin-top: 4px; font-size: 0.68em; font-weight: 600; opacity: 0.75; letter-spacing: 0.3px; }
     .tile { background: var(--panel-bg); color: var(--gold-light); font-family: 'Playfair Display', serif; font-size: 1.7rem; font-weight: 700; text-align: center; padding: 26px 10px; border-radius: var(--radius-sm); cursor: pointer; transition: all 0.15s; border: 1px solid rgba(232,160,32,0.25); }
     .tile:hover { background: #274080; border-color: var(--jeopardy-yellow); transform: scale(1.03); }
     .tile.used { background: rgba(255,255,255,0.03); color: transparent; cursor: default; border: 1px solid rgba(255,255,255,0.06); }
@@ -221,6 +223,30 @@
             </div>
         </div>
 
+        <h3 class="menu-section-title">Unit 4 · The Self</h3>
+        <div class="menu-grid">
+            <div class="menu-card" onclick="startGame('self', 1, false)">
+                <h3>📘 Round 1</h3>
+                <p>Classical Self, Existentialism, Meaning of Life, Mixed Bag</p>
+                <p>200 - 1000 pts</p>
+            </div>
+            <div class="menu-card" onclick="startGame('self', 1, true)">
+                <h3>⚡ Round 1 Lightning</h3>
+                <p>Same content, 20-second timer per question.</p>
+                <span class="badge">Timed</span>
+            </div>
+            <div class="menu-card" onclick="startGame('self', 2, false)">
+                <h3>📗 Round 2</h3>
+                <p>Modern Self, Existentialism, Mixed Bag I, Mixed Bag II</p>
+                <p>400 - 2000 pts</p>
+            </div>
+            <div class="menu-card" onclick="startGame('self', 2, true)">
+                <h3>⚡ Round 2 Lightning</h3>
+                <p>Same content, 20-second timer per question.</p>
+                <span class="badge">Timed</span>
+            </div>
+        </div>
+
         <h3 class="menu-section-title">Play with Others</h3>
         <div class="menu-grid">
             <div class="menu-card" onclick="location.href='Jeopardy-Multiplayer.html'">
@@ -232,16 +258,15 @@
 
         <h3 class="menu-section-title">Final Exam</h3>
         <div class="menu-grid">
-            <!-- COMING SOON PLACEHOLDERS -->
-            <div class="menu-card disabled">
+            <div class="menu-card" onclick="startFinals(false)">
                 <h3>🏆 Final Exam Mode</h3>
-                <p>Coming Soon...</p>
-                <span class="badge">Locked</span>
+                <p>One column from each of the four units, with random topics and questions every game. 400 - 2000 pts.</p>
+                <span class="badge">New</span>
             </div>
-            <div class="menu-card disabled">
+            <div class="menu-card" onclick="startFinals(true)">
                 <h3>☠️ Final Exam Lightning</h3>
-                <p>Coming Soon...</p>
-                <span class="badge">Locked</span>
+                <p>Same mixed board, 20-second timer per question.</p>
+                <span class="badge">Timed</span>
             </div>
         </div>
 
@@ -562,6 +587,69 @@
         ]
     };
 
+    // Unit 4 · The Self. Part I is Round 1 and Part II is Round 2. The two rounds use different category names.
+    const self1Data = {
+        "Classical Self": [
+            mc("In the Scandinavian view of the self, Hamingja is the soul component that means this, as in \"your ___ has run out.\"", "Luck", ["Wisdom", "Courage", "Honor"]),
+            mc("When the soul of the individual harmonized with the soul of Society, it created Ideal ____.", "Justice", ["Beauty", "Freedom", "Knowledge"]),
+            mc("How many souls or parts does the self contain in Jewish tradition?", "Three or five, depending on the tradition", ["One or two", "Two or four", "Seven or nine"]),
+            mc("How many components does the self have in ancient Scandinavian traditions?", "Five", ["Two", "Three", "Seven"]),
+            mc("What are the three parts of the Platonic tripartite soul?", "Rational, Spirit, and Appetitive", ["Rational, Moral, and Physical", "Reason, Will, and Memory", "Mind, Body, and Spirit"])
+        ],
+        "Existentialism": [
+            mc("Which of these is a common theme of existentialism?", "Freedom and responsibility", ["Objective truth", "Divine command", "Innate ideas"]),
+            mc("Which philosopher argued that authenticity requires a \"leap to faith\"?", "Kierkegaard", ["Sartre", "Camus", "de Beauvoir"]),
+            mc("Which of these is one of the three forms of Bad Faith?", "Relying on a social role", ["Embracing your freedom", "Accepting responsibility for your choices", "Choosing authentically"]),
+            mc("What is the term for living life by default, or not accepting your freedom and responsibility?", "Bad Faith", ["Good Faith", "Absurdity", "Facticity"]),
+            mc("What is the claim that religious belief must be grounded in faith, not reason?", "Fideism", ["Deism", "Nihilism", "Optimism"])
+        ],
+        "Meaning of Life": [
+            mc("Which philosopher developed Logotherapy and argued that meaning may be found within suffering?", "Viktor Frankl", ["Schopenhauer", "Camus", "Kierkegaard"]),
+            mc("Which set lists the three major positions on the meaning of life?", "No meaning, external meaning, and internal meaning", ["Reason, faith, and doubt", "Past, present, and future", "Absurd, authentic, and inauthentic"]),
+            mc("Which Pessimist argued that the world, not just humanity, would be better off not existing?", "Schopenhauer", ["Sartre", "Frankl", "Camus"]),
+            mc("Which branch of philosophy includes believers in internally created or externally designed meaning?", "Optimism", ["Pessimism", "Nihilism", "Absurdism"]),
+            mc("Philosophers who argue for externally designed meaning normally require a ______.", "God", ["Suffering", "Memory", "Freedom"])
+        ],
+        "Mixed Bag": [
+            mc("Which Buddhist philosopher created the idea of No-Self?", "Siddhartha Gautama", ["Descartes", "Hume", "Kant"]),
+            mc("Which philosopher is famous for Absurdism?", "Camus", ["Sartre", "Kierkegaard", "de Beauvoir"]),
+            mc("What are the two types of Selves in Kant?", "The Empirical Ego and the Transcendental Ego", ["The Rational Ego and the Appetitive Ego", "The Body Self and the Mind Self", "The Bundle Self and the Narrative Self"]),
+            mc("Which Buddhist concept means \"impermanence\"?", "Anicca", ["Anatman", "Dukkha", "Karma"]),
+            mc("Which Buddhist concept means \"No-Self\"?", "Anatman", ["Anicca", "Nirvana", "Dharma"])
+        ]
+    };
+
+    const self2Data = {
+        "Modern Self": [
+            mc("Descartes found the self in which of the three substances?", "Mind", ["Matter", "God", "Society"]),
+            mc("Which philosopher created Memory Theory?", "Locke", ["Hume", "Descartes", "Kant"]),
+            mc("Which modernist argued there is no self, just a bundle of experiences?", "Hume", ["Locke", "Descartes", "Kant"]),
+            mc("Which type of Ego is a process, or verb, that weaves experiences and memories together?", "The Transcendental Ego", ["The Empirical Ego", "The Rational Ego", "The Bundle Ego"]),
+            mc("Which type of Ego is identified by what someone experiences about others, or produced by you, such as bodily and psychological characteristics?", "The Empirical Ego", ["The Transcendental Ego", "The Rational Ego", "The Social Ego"])
+        ],
+        "Existentialism": [
+            mc("What is the term for living authentically, accepting both the freedom and responsibility of choice?", "Good Faith", ["Bad Faith", "Fideism", "Facticity"]),
+            mc("For Kierkegaard, faith requires what?", "Doubt", ["Proof", "Certainty", "Reason"]),
+            mc("Which philosopher connected existentialism to Gender?", "Simone de Beauvoir", ["Sartre", "Camus", "Kierkegaard"]),
+            mc("A series of existential events in the early 20th century led to which concept?", "The Modern Problem", ["The Mind-Body Problem", "The Ship Paradox", "The Problem of Induction"]),
+            mc("Which concept, popularized by Sartre, says we are born and then create our identity through present choices?", "Existence precedes essence", ["Essence precedes existence", "Facticity precedes transcendence", "Doubt precedes faith"])
+        ],
+        "Mixed Bag I": [
+            mc("Which Western thought experiment about a ship whose parts are all replaced asks whether the self stays the same over time?", "Ship of Theseus", ["Myth of Sisyphus", "Brain in a Vat", "Third Man Argument"]),
+            mc("Who is called the father of the modern version of existentialism?", "Sartre", ["Kierkegaard", "Camus", "Hume"]),
+            mc("Which concept offers no theory of the self but disrupts Memory Theory?", "Body Theory", ["Soul Theory", "Bundle Theory", "Narrative Theory"]),
+            mc("Which philosopher argued for a tripartite soul?", "Plato", ["Aristotle", "Descartes", "Locke"]),
+            mc("What are the two problems with Memory Theory?", "We forget most of our memories, and the ones we keep are mostly inaccurate.", ["Memories are shared with others, and they are too vivid.", "We remember too much, and our memories are too consistent.", "Memories cannot be put into words, and there are too few of them."])
+        ],
+        "Mixed Bag II": [
+            mc("Which existential concept defines the meaninglessness of existence?", "Absurdity", ["Facticity", "Transcendence", "Anguish"]),
+            mc("Which concept supports Hume's argument that the self is an illusion based on consistency in space and time?", "Spatio-Temporal Continuity", ["Psychological Continuity", "Bodily Persistence", "Transcendental Unity"]),
+            mc("What is the totality of past facts about a person?", "Facticity", ["Transcendence", "Absurdity", "Anguish"]),
+            mc("What are the future hopes, aspirations, and projections of the self?", "Transcendence", ["Facticity", "Authenticity", "Fideism"]),
+            mc("Which ancient myth articulates the human condition and the response to futility?", "Myth of Sisyphus", ["Ship of Theseus", "Allegory of the Cave", "Leap of Faith"])
+        ]
+    };
+
     // ==========================================
     // FINAL JEOPARDY (MULTIPLE CHOICE, ONE PER UNIT)
     // ==========================================
@@ -592,6 +680,16 @@
             "The ontological begins from order and design in nature, the cosmological from the definition of God, and the teleological from the need for a first cause.",
             "The ontological begins from the need for a first cause, the cosmological from order and design in nature, and the teleological from the definition of God.",
             "All three begin from the definition of God and differ only in how much evidence from nature they add."
+        ]
+    );
+
+    const selfFinal = mc(
+        "Synthesize the views of the self: Which pairing correctly matches a thinker with their view?",
+        "Locke: the self is continuous through Memory",
+        [
+            "Hume: the self is a single, indivisible soul",
+            "Kant: the self is only a bundle of perceptions",
+            "Sartre: essence comes before existence"
         ]
     );
 
@@ -637,8 +735,40 @@
             },
             rounds: { 1: god1Data, 2: god2Data },
             final: godFinal
+        },
+        self: {
+            unitNumber: 4,
+            name: "The Self",
+            // Part I and Part II use different category names, so categories are listed per round.
+            categories: {
+                1: ["Classical Self", "Existentialism", "Meaning of Life", "Mixed Bag"],
+                2: ["Modern Self", "Existentialism", "Mixed Bag I", "Mixed Bag II"]
+            },
+            focus: {
+                "Classical Self": "Hamingja, the Scandinavian and Jewish views of the soul, Plato's tripartite soul",
+                "Modern Self": "Descartes, Locke's Memory Theory, Hume's bundle, Kant's Empirical and Transcendental Ego",
+                "Existentialism": "Kierkegaard, Sartre, de Beauvoir, Bad Faith and Good Faith, Fideism, existence precedes essence",
+                "Meaning of Life": "Frankl, Schopenhauer, nihilism, optimism and pessimism, internal and external meaning",
+                "Mixed Bag": "Buddhist No-Self (Anatman, Anicca), Camus and Absurdism, Kant's two Egos",
+                "Mixed Bag I": "Ship of Theseus, Memory Theory problems, Body Theory, Plato, Sartre as the modern existentialist",
+                "Mixed Bag II": "Absurdity, Spatio-Temporal Continuity, Facticity, Transcendence, the Myth of Sisyphus"
+            },
+            rounds: { 1: self1Data, 2: self2Data },
+            final: selfFinal
         }
     };
+
+    // Categories for a unit in a given round (a plain array means both rounds share one list)
+    function catsFor(game, round) {
+        return Array.isArray(game.categories) ? game.categories : game.categories[round];
+    }
+    // Every category name a unit uses, across both rounds, in order
+    function allCatsFor(game) {
+        if(Array.isArray(game.categories)) return game.categories;
+        const out = [];
+        [1, 2].forEach(r => game.categories[r].forEach(c => { if(out.indexOf(c) === -1) out.push(c); }));
+        return out;
+    }
 
     const ROUND_VALUES = {
         1: [200, 400, 600, 800, 1000],
@@ -667,7 +797,9 @@
         timeLeft: 20,
         boardData: {},
         missedThisGame: [],
-        finalWager: 0
+        finalWager: 0,
+        isFinals: false,
+        finalQ: null
     };
 
     function loadJSON(key, fallback) {
@@ -697,8 +829,18 @@
     function saveBest() { saveJSON('phi110_best', bestScores); }
 
     function gameTitle() {
+        if(state.isFinals) return 'Final Exam';
         const g = GAMES[state.unit];
         return 'Unit ' + g.unitNumber + ' · ' + g.name + ' · Round ' + state.round;
+    }
+
+    function shuffle(arr) {
+        const a = [...arr];
+        for(let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
     }
 
     // ==========================================
@@ -725,7 +867,9 @@
         state.unit = unit;
         state.round = round;
         state.gameKey = unit + round;
-        state.categories = game.categories;
+        state.isFinals = false;
+        state.finalQ = game.final;
+        state.categories = catsFor(game, round);
         state.isTimed = isTimed;
         state.score = 0;
         state.streak = 0;
@@ -756,6 +900,64 @@
         updateHUD();
     }
 
+    // FINAL EXAM MODE: one column per unit (so no unit is skipped), but the category, the questions,
+    // the column order and the Daily Double are all random every game. Both rounds' questions are mixed.
+    function startFinals(isTimed) {
+        state.unit = 'fin';
+        state.round = 2;                 // uses the larger 400-2000 point values
+        state.gameKey = 'fin';
+        state.isFinals = true;
+        state.isTimed = isTimed;
+        state.score = 0;
+        state.streak = 0;
+        state.correct = 0;
+        state.questionsAsked = 0;
+        state.missedThisGame = [];
+        state.boardData = {};
+        state.finalWager = 0;
+
+        const onBoard = new Set();
+        const columns = [];
+        Object.keys(GAMES).forEach(unit => {
+            const g = GAMES[unit];
+            const cat = allCatsFor(g)[Math.floor(Math.random() * allCatsFor(g).length)];
+            let pool = [];
+            [1, 2].forEach(r => {
+                if(g.rounds[r][cat]) pool = pool.concat(g.rounds[r][cat]);
+            });
+            const picked = shuffle(pool).slice(0, 5).map(q => Object.assign({}, q, { _unit: unit, _cat: cat }));
+            picked.forEach(q => onBoard.add(q.q));
+            columns.push({ key: cat + ' (' + g.name + ')', questions: picked });
+        });
+        shuffle(columns).forEach(col => { state.boardData[col.key] = col.questions; });
+        state.categories = Object.keys(state.boardData);
+        state.totalQuestions = 20;
+
+        // Final Jeopardy: any question from any unit that is not on this board, plus each unit's own final
+        let unused = [];
+        Object.keys(GAMES).forEach(unit => {
+            const g = GAMES[unit];
+            [1, 2].forEach(r => {
+                Object.keys(g.rounds[r]).forEach(cat => {
+                    g.rounds[r][cat].forEach(q => {
+                        if(!onBoard.has(q.q)) unused.push(Object.assign({}, q, { _unit: unit, _cat: cat }));
+                    });
+                });
+            });
+            unused.push(Object.assign({}, g.final, { _unit: unit, _cat: 'Final Jeopardy' }));
+        });
+        state.finalQ = unused[Math.floor(Math.random() * unused.length)];
+
+        state.dailyDouble = { cat: Math.floor(Math.random() * state.categories.length), row: 2 + Math.floor(Math.random() * 3) };
+        state.isDouble = false;
+        state.wager = 0;
+
+        document.getElementById('game-label').innerText = 'PHI 110 · Final Exam' + (isTimed ? ' · Lightning' : '');
+        showScreen('game-screen');
+        renderBoard();
+        updateHUD();
+    }
+
     function renderBoard() {
         const board = document.getElementById('game-board');
         board.innerHTML = '';
@@ -763,7 +965,16 @@
         state.categories.forEach(cat => {
             let header = document.createElement('div');
             header.className = 'category-header';
-            header.innerText = cat;
+            const m = state.isFinals ? cat.match(/^(.*) \((.*)\)$/) : null;
+            if(m) {
+                header.appendChild(document.createTextNode(m[1]));
+                const tag = document.createElement('span');
+                tag.className = 'unit-tag';
+                tag.textContent = m[2];
+                header.appendChild(tag);
+            } else {
+                header.innerText = cat;
+            }
             board.appendChild(header);
         });
 
@@ -785,8 +996,16 @@
         }
     }
 
-    function recordMiss(category, q, a) {
-        state.missedThisGame.push({ category: category, q: q, a: a, source: gameTitle() });
+    function recordMiss(category, q, a, meta) {
+        // In Final Exam mode each question remembers which unit it came from, so the Study Tracker
+        // can still sort misses by unit and category.
+        let source = gameTitle();
+        if(meta && meta._unit) {
+            const g = GAMES[meta._unit];
+            source = 'Unit ' + g.unitNumber + ' · ' + g.name + ' · Final Exam';
+            category = meta._cat;
+        }
+        state.missedThisGame.push({ category: category, q: q, a: a, source: source });
     }
 
     function askQuestion(tileElement) {
@@ -874,7 +1093,7 @@
                 if(b.innerText === correctText) b.classList.add('correct');
             });
             state.streak = 0;
-            recordMiss(state.currentQuestion.category, state.currentQuestion.q, correctText);
+            recordMiss(state.currentQuestion.category, state.currentQuestion.q, correctText, state.currentQuestion);
         }
 
         document.getElementById('q-actions-post').style.display = 'block';
@@ -915,7 +1134,7 @@
         });
 
         state.streak = 0;
-        recordMiss(state.currentQuestion.category, state.currentQuestion.q, correctText);
+        recordMiss(state.currentQuestion.category, state.currentQuestion.q, correctText, state.currentQuestion);
 
         document.getElementById('q-actions-post').style.display = 'block';
     }
@@ -955,9 +1174,9 @@
     // FINAL JEOPARDY (MULTIPLE CHOICE)
     // ==========================================
     function startFinalJeopardy() {
-        document.getElementById('final-unit-label').innerText = 'PHI 110 · ' + GAMES[state.unit].name;
+        document.getElementById('final-unit-label').innerText = 'PHI 110 · ' + (state.isFinals ? 'Final Exam' : GAMES[state.unit].name);
         document.getElementById('final-current-score').innerText = state.score;
-        document.getElementById('final-wager').max = state.score;
+        document.getElementById('final-wager').max = Math.max(0, state.score);
         document.getElementById('final-wager').value = 0;
         document.getElementById('final-modal').classList.add('active');
     }
@@ -965,12 +1184,12 @@
     function lockWager() {
         let wager = parseInt(document.getElementById('final-wager').value);
         if(isNaN(wager) || wager < 0) { alert("Please enter a valid wager."); return; }
-        if(wager > state.score) { alert("You cannot wager more than your current score!"); return; }
+        if(wager > Math.max(0, state.score)) { alert("You cannot wager more than your current score!"); return; }
 
         state.finalWager = wager;
         document.getElementById('final-modal').classList.remove('active');
 
-        const finalQ = GAMES[state.unit].final;
+        const finalQ = state.finalQ;
         state.currentFinal = finalQ;
 
         document.getElementById('final-wager-display').innerText = wager;
@@ -1009,7 +1228,7 @@
                 if(b.innerText === correctText) b.classList.add('correct');
             });
             state.score -= state.finalWager;
-            recordMiss("Final Jeopardy", state.currentFinal.q, correctText);
+            recordMiss("Final Jeopardy", state.currentFinal.q, correctText, state.currentFinal);
             resultEl.className = 'final-result lose';
             resultEl.innerText = 'Not quite. You lost ' + state.finalWager + ' points.';
         }
@@ -1047,7 +1266,8 @@
 
     function playAgain() {
         document.getElementById('complete-modal').classList.remove('active');
-        startGame(state.unit, state.round, state.isTimed);
+        if(state.isFinals) startFinals(state.isTimed);
+        else startGame(state.unit, state.round, state.isTimed);
     }
 
     // ==========================================
@@ -1065,17 +1285,18 @@
         Object.keys(GAMES).forEach(unit => {
             const g = GAMES[unit];
             const counts = {};
-            g.categories.forEach(c => { counts[c] = 0; });
+            const cats = allCatsFor(g);
+            cats.forEach(c => { counts[c] = 0; });
             tracker.forEach(item => {
                 if(!Object.prototype.hasOwnProperty.call(counts, item.category)) return; // skips Final Jeopardy
                 // Older saved entries have no source label, so only trust them when the category is unique to this unit.
                 const inUnit = item.source ? item.source.indexOf(g.name) !== -1 : item.category !== 'Mixed Bag';
                 if(inUnit) counts[item.category]++;
             });
-            const rows = g.categories.map(c => ({
+            const rows = cats.map(c => ({
                 cat: c,
                 missed: counts[c],
-                total: g.rounds[1][c].length + g.rounds[2][c].length
+                total: [1, 2].reduce((n, r) => n + (g.rounds[r][c] ? g.rounds[r][c].length : 0), 0)
             }));
             if(rows.every(r => r.missed === 0)) return;
             rows.sort((a, b) => b.missed - a.missed);
