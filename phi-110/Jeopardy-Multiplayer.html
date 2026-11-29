@@ -146,11 +146,14 @@
         <div class="card narrow">
             <h3>Start a new game</h3>
             <label class="field" for="unit">Unit</label>
-            <select id="unit"><option>Loading...</option></select>
+            <select id="unit" onchange="syncModeBox()"><option>Loading...</option></select>
+            <div id="mode-box">
             <label class="field">Length</label>
             <label class="radio"><input type="radio" name="mode" value="full" checked><span>Full game<small>Round 1, Round 2, then Final Jeopardy</small></span></label>
             <label class="radio"><input type="radio" name="mode" value="r1"><span>Round 1 + Final<small>Shorter. Tiles worth 200 to 1000.</small></span></label>
             <label class="radio"><input type="radio" name="mode" value="r2"><span>Round 2 + Final<small>Shorter. Tiles worth 400 to 2000.</small></span></label>
+            </div>
+            <p id="final-note" class="note" style="display:none">Final Exam is one mixed board with a column from each of the four units, topics and questions chosen at random every game, tiles worth 400 to 2000, then Final Jeopardy. Scores go on the leaderboard.</p>
             <button class="btn btn-yellow btn-block" id="create-btn" onclick="createGame()">Create game</button>
         </div>
 
@@ -159,6 +162,12 @@
             <label class="field" for="code">Room code</label>
             <input type="text" id="code" class="code" maxlength="4" autocomplete="off" placeholder="ABCD">
             <button class="btn btn-yellow btn-block" id="join-btn" onclick="joinGame()">Join game</button>
+        </div>
+
+        <div class="card narrow" id="lb-card" style="display:none">
+            <h3>🏆 Final Exam leaderboard</h3>
+            <div id="lb-list" class="results"></div>
+            <p class="note">Top 10 scores of all time. Names show as first name and last initial, and only scores above zero are saved.</p>
         </div>
 
         <p id="home-msg" class="msg narrow" style="width:100%"></p>
@@ -208,8 +217,12 @@ const UNITS = {
     'PHI 110|metaphysics':  { num: 1, name: 'Metaphysics' },
     'PHI 110|epistemology': { num: 2, name: 'Epistemology' },
     'PHI 110|questions-of-god': { num: 3, name: 'Questions of God' },
-    'PHI 110|the-self': { num: 4, name: 'The Self' }
+    'PHI 110|the-self': { num: 4, name: 'The Self' },
+    'PHI 110|final-exam': { num: '', name: 'Final Exam' }
 };
+const FINAL_KEY = 'PHI 110|final-exam';
+const unitTitle = info => (info.num ? 'Unit ' + info.num + ' · ' : '') + info.name;
+const isFinalExam = r => !!r && (r.course + '|' + r.unit) === FINAL_KEY;
 const AWAY_SECS = 60;
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -263,11 +276,37 @@ async function loadUnits() {
             const u = UNITS[r.course + '|' + r.unit] || { num: '', name: r.unit };
             return '<option value="' + esc(r.course + '|' + r.unit) + '">' + esc(r.course) + ' · ' + (u.num ? 'Unit ' + u.num + ' · ' : '') + esc(u.name) + '</option>';
         }).join('');
+        syncModeBox();
     } catch (e) {
         sel.innerHTML = '<option value="">Not available</option>';
         $('create-btn').disabled = true;
         $('home-msg').textContent = 'Multiplayer is not set up on the database yet, so creating a game is unavailable. You can still join with a code once it is.';
     }
+}
+
+function syncModeBox() {
+    const fin = $('unit').value === FINAL_KEY;
+    $('mode-box').style.display = fin ? 'none' : 'block';
+    $('final-note').style.display = fin ? 'block' : 'none';
+}
+
+// ---------- Final Exam leaderboard ----------
+let lbRows = null, lbAskedFor = null;
+async function loadLeaderboard() {
+    try { lbRows = await rpc('jeopardy_top_scores', { p_course: 'PHI 110', p_limit: 10 }); }
+    catch (e) { lbRows = null; }
+    renderLeaderboardCard();
+}
+function lbHTML(mineRoom) {
+    if (!lbRows) return '';
+    if (!lbRows.length) return '<p class="note">No scores yet. Finish a Final Exam game to be the first on the board.</p>';
+    return lbRows.map((x, i) => '<div class="row"' + (mineRoom && x.room_id === mineRoom ? ' style="font-weight:700;background:#fff6dc"' : '') + '><span>' + (i + 1) + '. ' + esc(x.name) + '</span><span>' + esc(x.score) + ' <span class="dim">' + esc(String(x.played_on).slice(0, 10)) + '</span></span></div>').join('');
+}
+function renderLeaderboardCard() {
+    const card = $('lb-card');
+    if (lbRows === null) { card.style.display = 'none'; return; }
+    card.style.display = 'block';
+    $('lb-list').innerHTML = lbHTML(null);
 }
 
 function myName() {
@@ -281,7 +320,7 @@ function myName() {
 async function createGame() {
     const n = myName(); if (!n || busy) return;
     const [course, unit] = $('unit').value.split('|');
-    const mode = document.querySelector('input[name=mode]:checked').value;
+    const mode = (course + '|' + unit) === FINAL_KEY ? 'r2' : document.querySelector('input[name=mode]:checked').value;
     busy = true;
     try { enterRoom(await rpc('jeopardy_create_room', { p_name: n, p_course: course, p_unit: unit, p_mode: mode })); }
     catch (e) { $('home-msg').textContent = e.message; }
@@ -418,7 +457,8 @@ async function maybeTick() {
 function recordMisses() {
     if (!S.room || !sess) return;
     const info = UNITS[S.room.course + '|' + S.room.unit] || { num: '', name: S.room.unit };
-    const source = 'Unit ' + info.num + ' · ' + info.name + ' · Multiplayer';
+    const fin = isFinalExam(S.room);
+    const source = fin ? 'Final Exam · Multiplayer' : 'Unit ' + info.num + ' · ' + info.name + ' · Multiplayer';
     let tracker = loadJSON('phi110_tracker', []);
     let changed = false;
     S.results.forEach(r => {
@@ -427,7 +467,15 @@ function recordMisses() {
         if (!tile || !tile.q) return;
         recorded.add(r.id);
         if (!tracker.find(t => t.q === tile.q)) {
-            tracker.push({ category: tile.round === 0 ? 'Final Jeopardy' : tile.category, q: tile.q, a: r.correct_answer, source: source });
+            // Final Exam tiles are labelled "Category (Unit name)", so split that back apart for the Study Tracker.
+            let cat = tile.round === 0 ? 'Final Jeopardy' : tile.category, src = source;
+            const m = fin && tile.round > 0 ? tile.category.match(/^(.*) \((.*)\)$/) : null;
+            if (m) {
+                cat = m[1];
+                const u = Object.values(UNITS).find(x => x.name === m[2]);
+                if (u) src = 'Unit ' + u.num + ' · ' + u.name + ' · Final Exam';
+            }
+            tracker.push({ category: cat, q: tile.q, a: r.correct_answer, source: src });
             addedToTracker++; changed = true;
         }
     });
@@ -452,8 +500,9 @@ function renderLobby() {
     const r = S.room, mine = me();
     $('lobby-code').textContent = r.code;
     const info = UNITS[r.course + '|' + r.unit] || { num: '', name: r.unit };
-    const modeTxt = r.rounds.length === 2 ? 'Full game (Round 1, Round 2, Final)' : 'Round ' + r.rounds[0] + ' + Final';
-    $('lobby-info').textContent = r.course + ' · Unit ' + info.num + ' · ' + info.name + ' · ' + modeTxt;
+    const modeTxt = isFinalExam(r) ? 'Mixed board from all four units, then Final Jeopardy'
+        : r.rounds.length === 2 ? 'Full game (Round 1, Round 2, Final)' : 'Round ' + r.rounds[0] + ' + Final';
+    $('lobby-info').textContent = r.course + ' · ' + unitTitle(info) + ' · ' + modeTxt;
     let html = '';
     for (let seat = 1; seat <= 3; seat++) {
         const p = S.players.find(x => x.seat === seat);
@@ -507,7 +556,7 @@ function renderStatus() {
     const r = S.room, mine = me();
     const info = UNITS[r.course + '|' + r.unit] || { num: '', name: r.unit };
     const inFinal = ['final_wager', 'final_question'].includes(r.phase);
-    $('game-label').textContent = 'Unit ' + info.num + ' · ' + info.name + ' · ' + (r.phase === 'finished' ? 'Game over' : inFinal ? 'Final Jeopardy' : 'Round ' + r.current_round);
+    $('game-label').textContent = unitTitle(info) + ' · ' + (r.phase === 'finished' ? 'Game over' : inFinal ? 'Final Jeopardy' : isFinalExam(r) ? 'Mixed board' : 'Round ' + r.current_round);
     const iPick = mine && r.picker_id === mine.id;
     let t = '';
     switch (r.phase) {
@@ -694,7 +743,9 @@ function renderFinished() {
     const topScore = ranked[0].score;
     const winners = ranked.filter(p => p.score === topScore);
     const medals = ['🥇', '🥈', '🥉'];
-    const key = JSON.stringify([ranked.map(p => [p.id, p.score]), rs.length, addedToTracker]);
+    const fin = isFinalExam(r);
+    if (fin && lbAskedFor !== r.id) { lbAskedFor = r.id; loadLeaderboard().then(() => { if (S.room && S.room.phase === 'finished') renderFinished(); }); }
+    const key = JSON.stringify([ranked.map(p => [p.id, p.score]), rs.length, addedToTracker, fin ? lbRows : null]);
     const correct = rs.length ? rs[0].correct_answer : '';
     let html = '<div class="winner">' + (winners.length > 1 ? 'A tie! ' + winners.map(w => esc(w.name)).join(' and ') : '🏆 ' + esc(winners[0].name) + ' wins!') + '</div>' +
         ranked.map((p, i) => '<div class="rank' + (p.score === topScore ? ' first' : '') + '"><span>' + (medals[i] || '') + ' ' + esc(p.name) + (p.id === sess.playerId ? ' <span class="dim">(you)</span>' : '') + '</span><span class="pts">' + p.score + '</span></div>').join('');
@@ -708,6 +759,10 @@ function renderFinished() {
                     (x.answered ? (x.correct ? 'Correct ' : 'Incorrect ') : 'No answer ') + (x.delta > 0 ? '+' : '') + x.delta + '</span></div>';
             }).join('') + '</div></div>';
     }
+    if (fin && lbRows) {
+        html += '<div class="cream-card" style="margin-top:14px"><h3 style="margin:0 0 6px;font-family:Playfair Display,serif">🏆 Final Exam leaderboard</h3><div class="results">' + lbHTML(r.id) + '</div>' +
+            '<p class="note">Top 10 of all time. Names show as first name and last initial, and only scores above zero are saved.</p></div>';
+    }
     html += '<div class="card" style="margin-top:14px"><p>' + (addedToTracker ? addedToTracker + ' missed question' + (addedToTracker === 1 ? '' : 's') + ' added to your Study Tracker.' : 'No new missed questions to add to your Study Tracker.') +
         ' Review them in <a class="link" href="Study-Jeopardy.html">solo Jeopardy</a>.</p>' +
         '<button class="btn btn-yellow btn-block" onclick="leaveGame()">Back to start</button></div>';
@@ -718,6 +773,7 @@ function renderFinished() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sess) { fetchAll(); heartbeat(); } });
 $('code').addEventListener('input', e => { e.target.value = e.target.value.replace(/[^a-zA-Z]/g, '').toUpperCase(); });
 loadUnits();
+loadLeaderboard();
 if (sess) startSync();
 </script>
 </body>
