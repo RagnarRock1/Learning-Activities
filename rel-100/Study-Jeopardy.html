@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>REL 100 Jeopardy Review</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+    :root {
+        --jeopardy-blue: #1e3368;
+        --jeopardy-yellow: #e8a020;
+        --gold-light: #f5c84a;
+        --dark-bg: #0d1b3e;
+        --panel-bg: #1e3368;
+        --text-light: #faf8f2;
+        --text-dark: #0d1b3e;
+        --text-mid: #3a4a6b;
+        --cream: #faf8f2;
+        --accent-green: #1a7a4a;
+        --green-light: #e8f7ef;
+        --accent-red: #b53030;
+        --red-light: #fdeaea;
+        --radius: 12px;
+        --radius-sm: 8px;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: 'DM Sans', sans-serif; background-color: var(--dark-bg); color: var(--text-light); margin: 0; padding: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center; position: relative; }
+    body::before { content: ''; position: fixed; inset: 0; background-image: radial-gradient(1px 1px at 20% 15%, rgba(255,255,255,0.35) 0%, transparent 100%), radial-gradient(1px 1px at 75% 8%, rgba(255,255,255,0.25) 0%, transparent 100%), radial-gradient(1.5px 1.5px at 88% 40%, rgba(255,255,255,0.25) 0%, transparent 100%), radial-gradient(1px 1px at 10% 60%, rgba(255,255,255,0.2) 0%, transparent 100%), radial-gradient(1.5px 1.5px at 30% 85%, rgba(255,255,255,0.2) 0%, transparent 100%), radial-gradient(1px 1px at 92% 90%, rgba(255,255,255,0.15) 0%, transparent 100%); pointer-events: none; z-index: 0; }
+    header { width: 100%; background: transparent; border-bottom: 1px solid rgba(232,160,32,0.25); padding: 24px 15px 18px; text-align: center; position: relative; z-index: 1; }
+    header h1 { margin: 0; font-family: 'Playfair Display', serif; font-weight: 900; color: var(--gold-light); font-size: clamp(1.4rem,4vw,2rem); text-transform: uppercase; letter-spacing: 2px; }
+    header p { margin: 6px 0 0; font-size: 0.85rem; color: rgba(255,255,255,0.45); text-transform: uppercase; letter-spacing: 2px; }
+    .container { width: 100%; max-width: 960px; padding: 20px; flex: 1; display: flex; flex-direction: column; position: relative; z-index: 1; }
+    
+    /* Menu & Tracker Styles */
+    .screen { display: none; flex-direction: column; align-items: center; gap: 20px; }
+    .screen.active { display: flex; }
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; width: 100%; margin-top: 20px; }
+    .menu-card { background: var(--panel-bg); border: 1px solid rgba(232,160,32,0.25); border-radius: var(--radius); padding: 20px; text-align: center; cursor: pointer; transition: border-color 0.15s, background 0.15s, transform 0.12s; }
+    .menu-card:hover { transform: translateY(-4px); border-color: var(--jeopardy-yellow); background: #274080; }
+    .menu-card h3 { font-family: 'Playfair Display', serif; color: var(--gold-light); margin-top: 0; font-weight: 700; }
+    .menu-card .badge { display: inline-block; background: rgba(181,48,48,0.3); color: #ff9999; border: 1px solid rgba(220,80,80,0.35); padding: 3px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 700; margin-top: 10px; }
+    
+    /* Disabled / Coming Soon Cards */
+    .menu-card.disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; border-color: rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); }
+    .menu-card.disabled:hover { transform: none; border-color: rgba(255,255,255,0.1); background: rgba(255,255,255,0.03); }
+    .menu-card.disabled h3 { color: rgba(255,255,255,0.4); }
+    .menu-card.disabled .badge { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.4); border-color: transparent; }
+
+    /* HUD */
+    .hud { display: flex; justify-content: center; align-items: center; background: var(--panel-bg); padding: 12px 15px; border-radius: var(--radius); margin-bottom: 20px; flex-wrap: wrap; gap: 10px; border: 1px solid rgba(232,160,32,0.2); }
+    .hud-item { text-align: center; background: rgba(255,255,255,0.05); border-radius: 999px; padding: 6px 16px; }
+    .hud-item span { display: block; font-size: 0.7rem; opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; }
+    .hud-item strong { font-family: 'Playfair Display', serif; font-size: 1.4rem; color: var(--gold-light); }
+    
+    /* Game Board */
+    .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
+    .category-header { background: var(--jeopardy-yellow); color: var(--dark-bg); padding: 14px 8px; text-align: center; font-family: 'DM Sans', sans-serif; font-weight: 700; font-size: clamp(0.7rem,1.8vw,0.95rem); border-radius: var(--radius-sm); min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-transform: uppercase; letter-spacing: 0.5px; overflow-wrap: break-word; hyphens: auto; }
+    @media (max-width: 480px) { .category-header { font-size: 0.56rem; padding: 8px 2px; letter-spacing: 0; min-height: 70px; } .category-header .unit-tag { font-size: 0.85em; } }
+    .category-header .unit-tag { display: block; margin-top: 4px; font-size: 0.68em; font-weight: 600; opacity: 0.75; letter-spacing: 0.3px; }
+    .tile { background: var(--panel-bg); color: var(--gold-light); font-family: 'Playfair Display', serif; font-size: 1.7rem; font-weight: 700; text-align: center; padding: 26px 10px; border-radius: var(--radius-sm); cursor: pointer; transition: all 0.15s; border: 1px solid rgba(232,160,32,0.25); }
+    .tile:hover { background: #274080; border-color: var(--jeopardy-yellow); transform: scale(1.03); }
+    .tile.used { background: rgba(255,255,255,0.03); color: transparent; cursor: default; border: 1px solid rgba(255,255,255,0.06); }
+    .tile.used:hover { transform: none; border-color: rgba(255,255,255,0.06); }
+    
+    /* Modals */
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(5,10,30,0.88); backdrop-filter: blur(4px); justify-content: center; align-items: center; z-index: 100; padding: 12px; }
+    .modal-overlay.active { display: flex; }
+    .modal { background: var(--cream); border: none; border-top: 6px solid var(--jeopardy-yellow); border-radius: var(--radius); padding: 28px; max-width: 620px; width: 90%; text-align: center; position: relative; max-height: 90vh; overflow-y: auto; color: var(--text-dark); }
+    .modal h2 { font-family: 'Playfair Display', serif; color: var(--text-dark); margin-top: 0; font-weight: 700; }
+    .modal h3 { color: var(--text-mid); }
+    .modal p { font-size: 1.05rem; line-height: 1.5; margin: 15px 0; color: var(--text-mid); }
+    .timer-bar { width: 100%; height: 8px; background: #e8ecf5; border-radius: 99px; margin-bottom: 20px; overflow: hidden; }
+    .timer-fill { height: 100%; background: var(--accent-green); border-radius: 99px; transition: width 1s linear, background 0.3s; }
+    .timer-fill.warning { background: var(--jeopardy-yellow); }
+    .timer-fill.danger { background: var(--accent-red); }
+    
+    /* Multiple Choice Grid */
+    .choices-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 20px 0; }
+    @media (max-width: 600px) { .choices-grid { grid-template-columns: 1fr; } }
+    .choice-btn {
+        background: var(--white,#ffffff); color: var(--text-dark); border: 1.5px solid #d4dae8; padding: 14px 16px; font-size: 0.95rem; font-family: 'DM Sans', sans-serif;
+        border-radius: var(--radius-sm); cursor: pointer; transition: all 0.15s; text-align: left; line-height: 1.4; font-weight: 500;
+    }
+    .choice-btn:hover:not(:disabled) { border-color: var(--jeopardy-blue); background: #f0f2f8; transform: scale(1.01); }
+    .choice-btn.correct { background: var(--green-light); border-color: var(--accent-green); color: var(--accent-green); font-weight: 700; }
+    .choice-btn.incorrect { background: var(--red-light); border-color: var(--accent-red); color: var(--accent-red); font-weight: 600; }
+    .choice-btn:disabled { cursor: not-allowed; opacity: 0.85; }
+
+    /* Buttons */
+    .btn { background: var(--dark-bg); color: var(--gold-light); border: none; padding: 12px 24px; font-size: 0.95rem; font-family: 'DM Sans', sans-serif; border-radius: var(--radius-sm); cursor: pointer; font-weight: 700; transition: opacity 0.15s; margin: 5px; }
+    .btn:hover { opacity: 0.85; }
+    .btn-yellow { background: var(--jeopardy-yellow); color: var(--dark-bg); }
+    .btn-yellow:hover { background: var(--gold-light); opacity: 1; }
+    .btn-danger { background: var(--accent-red); color: #fff; }
+    .btn-danger:hover { opacity: 0.85; }
+    .btn-secondary { background: transparent; color: var(--text-mid); border: 1px solid #d4dae8; }
+    .btn-secondary:hover { background: #f0f2f8; opacity: 1; }
+    
+    /* Inputs */
+    input[type="number"] { width: 100%; padding: 12px; font-family: 'Playfair Display', serif; font-size: 1.3rem; font-weight: 700; text-align: center; border: 2px solid #d4dae8; border-radius: var(--radius-sm); background: #fff; color: var(--text-dark); margin: 10px 0; }
+    input[type="number"]:focus { outline: none; border-color: var(--jeopardy-yellow); }
+    
+    /* Tracker */
+    .tracker-list { width: 100%; max-height: 60vh; overflow-y: auto; text-align: left; }
+    .tracker-item { background: var(--panel-bg); padding: 15px; border-radius: var(--radius-sm); margin-bottom: 10px; border-left: 4px solid var(--jeopardy-yellow); border-top: 1px solid rgba(232,160,32,0.15); border-right: 1px solid rgba(232,160,32,0.15); border-bottom: 1px solid rgba(232,160,32,0.15); }
+    .tracker-item h4 { margin: 0 0 5px; font-family: 'Playfair Display', serif; color: var(--gold-light); }
+    .tracker-item p { margin: 5px 0; font-size: 0.9rem; color: rgba(255,255,255,0.8); }
+    .tracker-item .correct { color: #7adcaa; font-weight: 700; }
+
+
+    /* Menu sections and game label */
+    .menu-section-title { width: 100%; max-width: 960px; margin: 10px 0 -6px; font-family: 'Playfair Display', serif; font-size: 1.25rem; color: var(--gold-light); border-bottom: 1px solid rgba(232,160,32,0.25); padding-bottom: 6px; text-align: left; }
+    .game-label { width: 100%; margin: 0; font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--gold-light); text-align: center; letter-spacing: 1px; }
+
+    /* Study focus panel */
+    .focus-panel { width: 100%; }
+    .focus-card { background: var(--panel-bg); border: 1px solid rgba(232,160,32,0.35); border-radius: var(--radius); padding: 18px; margin-bottom: 14px; text-align: left; }
+    .focus-card h3 { margin: 0 0 4px; font-family: 'Playfair Display', serif; color: var(--gold-light); }
+    .focus-card .focus-note { margin: 0 0 12px; font-size: 0.85rem; color: rgba(255,255,255,0.6); }
+    .focus-unit-title { margin: 14px 0 8px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1.5px; color: rgba(255,255,255,0.55); }
+    .focus-row { display: grid; grid-template-columns: minmax(150px, 1.4fr) 2fr auto; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid rgba(255,255,255,0.08); }
+    @media (max-width: 600px) { .focus-row { grid-template-columns: 1fr; gap: 4px; } }
+    .focus-name { font-weight: 700; color: var(--text-light); }
+    .focus-name small { display: block; font-weight: 400; font-size: 0.78rem; color: rgba(255,255,255,0.55); margin-top: 2px; }
+    .focus-bar { height: 10px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; }
+    .focus-bar span { display: block; height: 100%; background: rgba(232,160,32,0.55); border-radius: 99px; }
+    .focus-row.top .focus-bar span { background: var(--jeopardy-yellow); }
+    .focus-count { font-size: 0.85rem; color: rgba(255,255,255,0.75); white-space: nowrap; }
+    .focus-badge { display: inline-block; background: var(--jeopardy-yellow); color: var(--dark-bg); font-size: 0.68rem; font-weight: 700; padding: 2px 8px; border-radius: 99px; margin-left: 8px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* Final Jeopardy multiple choice */
+    #final-choices { grid-template-columns: 1fr; }
+    .final-result { display: none; font-weight: 700; font-size: 1.05rem; margin: 10px 0 5px; }
+    .final-result.win { color: var(--accent-green); }
+    .final-result.lose { color: var(--accent-red); }
+
+    .double-banner { position: fixed; top: 20%; left: 50%; transform: translate(-50%, -50%); background: var(--jeopardy-yellow); color: var(--dark-bg); padding: 18px 36px; font-family: 'Playfair Display', serif; font-size: 1.6rem; font-weight: 900; border-radius: var(--radius); z-index: 200; display: none; animation: pulse 0.6s infinite alternate; box-shadow: 0 8px 30px rgba(0,0,0,0.4); }
+    .double-banner small { font-family: 'DM Sans', sans-serif; font-weight: 500; font-size: 0.9rem; }
+    @keyframes pulse { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-50%, -50%) scale(1.04); } }
+</style>
+</head>
+<body>
+
+<header>
+    <h1>REL 100: Religion and Human Culture</h1>
+    <p>Jeopardy Review</p>
+</header>
+
+<div class="container">
+    <!-- MAIN MENU -->
+    <div id="menu-screen" class="screen active">
+        <h2 style="color: var(--jeopardy-yellow); margin-bottom: 0;">Select a Game</h2>
+
+        <h3 class="menu-section-title">Comprehensive Review</h3>
+        <div class="menu-grid">
+            <div class="menu-card" onclick="startGame('rel', 1, false)">
+                <h3>📘 Round 1</h3>
+                <p>Hinduism, Buddhism, Chinese Religion, Heathenry</p>
+                <p>200 - 1000 pts</p>
+            </div>
+            <div class="menu-card" onclick="startGame('rel', 1, true)">
+                <h3>⚡ Round 1 Lightning</h3>
+                <p>Same content, 20-second timer per question.</p>
+                <span class="badge">Timed</span>
+            </div>
+            <div class="menu-card" onclick="startGame('rel', 2, false)">
+                <h3>📗 Round 2</h3>
+                <p>Judaism, Christianity, Islam, Across the Traditions</p>
+                <p>400 - 2000 pts</p>
+            </div>
+            <div class="menu-card" onclick="startGame('rel', 2, true)">
+                <h3>⚡ Round 2 Lightning</h3>
+                <p>Same content, 20-second timer per question.</p>
+                <span class="badge">Timed</span>
+            </div>
+        </div>
+
+        <div class="menu-grid">
+            <div class="menu-card" onclick="showTracker()" style="grid-column: 1 / -1; max-width: 400px; justify-self: center;">
+                <h3>📚 Study Tracker</h3>
+                <p>Review your missed questions across all attempts.</p>
+                <p><strong id="menu-study-count">0</strong> questions to review</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME SCREEN -->
+    <div id="game-screen" class="screen">
+        <h3 id="game-label" class="game-label"></h3>
+        <div class="hud">
+            <div class="hud-item"><span>Score</span><strong id="hud-score">0</strong></div>
+            <div class="hud-item"><span>Streak</span><strong id="hud-streak">0</strong></div>
+            <div class="hud-item"><span>🔥 Best</span><strong id="hud-best">0</strong></div>
+            <div class="hud-item"><span>Study</span><strong id="hud-study">0</strong></div>
+            <div><button class="btn btn-secondary" onclick="confirmQuit()">⚠ ← Back to Menu</button></div>
+        </div>
+        <div id="game-board" class="board"></div>
+    </div>
+
+    <!-- TRACKER SCREEN -->
+    <div id="tracker-screen" class="screen">
+        <h2 style="color: var(--jeopardy-yellow);">📚 Study Tracker</h2>
+        <p>Performance across all attempts. Review the questions you missed.</p>
+        <div style="width: 100%; display: flex; gap: 10px; justify-content: center; margin-bottom: 10px;">
+            <button class="btn btn-secondary" onclick="showScreen('menu-screen')">← Back to Menu</button>
+            <button class="btn btn-danger" onclick="resetTracker()">Reset all tracking data</button>
+        </div>
+        <div id="focus-panel" class="focus-panel"></div>
+        <div id="tracker-list" class="tracker-list"></div>
+    </div>
+</div>
+
+<!-- QUESTION MODAL -->
+<div id="question-modal" class="modal-overlay">
+    <div class="modal">
+        <div id="timer-container" class="timer-bar" style="display: none;">
+            <div id="timer-fill" class="timer-fill" style="width: 100%;"></div>
+        </div>
+        <h2 id="q-category">Category</h2>
+        <h3 id="q-value" style="color: var(--jeopardy-yellow); margin: 0;">200</h3>
+        <p id="q-text" style="font-size: 1.3rem; font-weight: bold; margin: 15px 0;">Question text goes here?</p>
+        
+        <div id="q-choices" class="choices-grid">
+            <!-- Buttons injected here -->
+        </div>
+
+        <div id="q-actions-post" style="display: none; text-align: center;">
+            <button class="btn btn-yellow" onclick="nextQuestion()">Continue →</button>
+        </div>
+    </div>
+</div>
+
+<!-- DAILY DOUBLE MODAL -->
+<div id="dd-modal" class="modal-overlay">
+    <div class="modal">
+        <h2>⚡ Daily Double</h2>
+        <h3 id="dd-category">Category</h3>
+        <p>Current score: <strong id="dd-score">0</strong> pts</p>
+        <p>Wager from 5 up to <strong id="dd-cap">0</strong>. <br><small>A missed Daily Double loses your wager.</small></p>
+        <input type="number" id="dd-wager" min="5" value="5">
+        <button class="btn btn-yellow" onclick="lockDailyDouble()">Lock in wager →</button>
+    </div>
+</div>
+
+<!-- FINAL JEOPARDY MODAL -->
+<div id="final-modal" class="modal-overlay">
+    <div class="modal">
+        <h2>🏆 Final Jeopardy</h2>
+        <h3 id="final-unit-label">REL 100</h3>
+        <p>Current score: <strong id="final-current-score">0</strong> pts</p>
+        <p>How much do you want to wager? <br><small>(You can wager up to your current score)</small></p>
+        <input type="number" id="final-wager" min="0" value="0">
+        <button class="btn btn-yellow" onclick="lockWager()">Lock in wager →</button>
+    </div>
+</div>
+
+<!-- FINAL JEOPARDY QUESTION MODAL -->
+<div id="final-q-modal" class="modal-overlay">
+    <div class="modal">
+        <h2>Final Jeopardy</h2>
+        <p>Wager: <strong id="final-wager-display">0</strong></p>
+        <p id="final-q-text" style="font-size: 1.3rem; font-weight: bold;">Question?</p>
+
+        <div id="final-choices" class="choices-grid">
+            <!-- Buttons injected here -->
+        </div>
+
+        <p id="final-result" class="final-result"></p>
+        <button class="btn btn-yellow" id="final-continue-btn" style="display: none;" onclick="finishGame()">Finish Game</button>
+    </div>
+</div>
+
+<!-- GAME COMPLETE MODAL -->
+<div id="complete-modal" class="modal-overlay">
+    <div class="modal">
+        <h2>🏆 Game Complete!</h2>
+        <p id="high-score-msg" style="color: var(--jeopardy-yellow); font-size: 1.5rem; display: none;">🌟 New High Score!</p>
+        <div style="display: flex; justify-content: space-around; margin: 20px 0; font-size: 1.2rem;">
+            <div>Score<br><strong id="final-score">0</strong></div>
+            <div>Correct<br><strong id="final-correct">0</strong> of <span id="final-total">0</span></div>
+            <div>Accuracy<br><strong id="final-accuracy">0%</strong></div>
+        </div>
+        <button class="btn btn-yellow" onclick="playAgain()">Play Again</button>
+        <button class="btn btn-secondary" onclick="showScreen('menu-screen')">Back to Menu</button>
+        <button class="btn" onclick="showTracker()">Review Missed</button>
+    </div>
+</div>
+
+<div id="double-banner" class="double-banner">⚡ DAILY DOUBLE! ⚡<br><small>Place your wager</small></div>
+
+<script>
+    // ==========================================
+    // DATA: REL 100 COMPREHENSIVE REVIEW (MULTIPLE CHOICE)
+    // ==========================================
+    // Built from the seven unit quizzes and their answer keys (Hinduism through Heathenry).
+    // mc(question, correctAnswer, [three wrong answers])
+    function mc(q, correct, wrong) {
+        return { q: q, choices: [{ text: correct, c: 1 }].concat(wrong.map(function (t) { return { text: t, c: 0 }; })) };
+    }
+
+    const rel1Data = {
+        "Hinduism": [
+            mc("Which term refers to release, a common final goal within Hinduism?", "Moksha", ["Samsara", "Karma", "Maya"]),
+            mc("In Hinduism, Dharma is translated as what?", "Spiritual duty", ["Release from rebirth", "The illusion of reality", "A sacred text"]),
+            mc("Which term alludes to the illusion of reality?", "Maya", ["Samsara", "Moksha", "Karma"]),
+            mc("Which sacred writing tells the story of Arjuna?", "The Bhagavad Gita", ["The Rig Veda", "The Upanishads", "The Sutras"]),
+            mc("Which statement about the transition to Vedic culture is correct?", "Aryan Migration, Aryan Invasion, and Nativist theories have all been proposed", ["Only the Aryan Invasion theory has ever been proposed", "No theories exist, so the transition is a complete mystery", "Only Aryan Migration and Aryan Invasion exist, with no Nativist view"])
+        ],
+        "Buddhism": [
+            mc("What are the Three Jewels of Buddhism?", "Buddha, Dharma, Sangha", ["Brahman, Atman, Moksha", "Wisdom, Conduct, Discipline", "Theravada, Mahayana, Vajrayana"]),
+            mc("What does the term dukkha mean?", "Suffering, or dissatisfaction", ["Craving, or thirst", "Liberation", "Compassion"]),
+            mc("Which term names one who delays their own final liberation to help free all other beings?", "Bodhisattva", ["Sangha", "Anicca", "Tanha"]),
+            mc("Which Buddhist emperor promoted dharma conquest in place of military conquest?", "Ashoka", ["Chandragupta", "Akbar", "Kublai Khan"]),
+            mc("Which branch is generally recognized as the oldest surviving branch of Buddhism?", "Theravada", ["Mahayana", "Vajrayana", "All three developed at the same time"])
+        ],
+        "Chinese Religion": [
+            mc("What is the Dao (Tao) in Daoism?", "The Way, the mystical source and pattern behind reality, not a god", ["A supreme personal god who speaks to individuals", "Respect and duty toward parents", "The complementary opposite forces of nature"]),
+            mc("Which term means filial piety, respect and duty toward parents and elders?", "Xiao", ["Li", "Wen", "Shu"]),
+            mc("What does wu wei mean in Daoist thought?", "Acting in effortless harmony with the natural way, not literally doing nothing", ["Doing nothing at all", "Strict ritual obedience to rulers", "Ruling by military force"]),
+            mc("According to the Mandate of Heaven, what gives a ruler the right to rule?", "Alignment between earthly rule and Heaven's moral principles", ["Military conquest alone", "Hereditary bloodline alone", "Popular election"]),
+            mc("Which of the Five Great Relationships is built on trust between equals rather than hierarchy?", "Friend-Friend", ["Ruler-Subject", "Father-Son", "Husband-Wife"])
+        ],
+        "Heathenry": [
+            mc("In Heathenry, what is a blót?", "Mead or food offered to the gods and then shared", ["A horn passed in rounds of toasts, boasts, and oaths", "Luck or good fortune that could pass between kin", "A winter festival lasting twelve nights"]),
+            mc("What does the term frith mean?", "Peace and good faith between people who are bound together", ["Mead or food offered to the gods", "Female powers who watch over a family", "Luck or good fortune"]),
+            mc("How long does Yule last in the Heathen year, and what do its nights stand for?", "Twelve nights, each a symbolic month of the runic year", ["Three nights, each one a god", "Nine nights, each one a virtue", "One night at the solstice"]),
+            mc("What is the main problem with the sources for the old Germanic religion?", "Most were written by Christians or outsiders, long after the fact", ["Too many practitioners wrote conflicting accounts", "None of them survive today", "They were all written in runes"]),
+            mc("Where did the Nine Noble Virtues come from?", "They are modern, set out by the Odinic Rite around 1974 and printed in a similar list by McNallen in 1983", ["They were written down in the medieval Hávamál", "They were written by Snorri Sturluson in the Prose Edda", "They are carved on ancient rune stones"])
+        ]
+    };
+
+    const rel2Data = {
+        "Judaism": [
+            mc("What do the three letters of TaNaKh stand for?", "Torah, Nevi'im, Ketuvim", ["Talmud, Nevi'im, Kabbalah", "Torah, Nation, King", "Temple, Nevi'im, Kohen"]),
+            mc("Which term means fit or proper and names the Jewish food laws?", "Kosher", ["Shabbat", "Gilgul", "Tikkun olam"]),
+            mc("Which holiday is the Day of Atonement, marked by a 25-hour fast, prayer, and repentance?", "Yom Kippur", ["Shabbat", "Pentecost", "Ramadan"]),
+            mc("Which event in 70 CE pushed Judaism away from Temple sacrifice and toward Rabbinic Judaism?", "Rome's destruction of the Second Temple", ["The Babylonian exile", "The Maccabean revolt", "Cyrus's decree allowing the exiles to return"]),
+            mc("In the Hebrew Bible, what is ha-satan?", "A title meaning the adversary, a kind of prosecutor in God's court", ["The personal name of God's great enemy", "The ruler of all evil spirits", "The name of the serpent in Genesis"])
+        ],
+        "Christianity": [
+            mc("Which holiday marks the coming of the Holy Spirit on Jesus's followers, as told in Acts 2?", "Pentecost", ["Epiphany", "Ascension", "Advent"]),
+            mc("Which Gospels are known as the synoptic Gospels?", "Matthew, Mark, and Luke", ["Mark, Luke, and John", "Matthew, Luke, and John", "Matthew, Mark, and John"]),
+            mc("What was the Great Schism?", "The split between the Eastern and Western churches, traditionally dated 1054", ["The Protestant break from Rome in the 1500s", "The division of the Roman Empire into East and West", "The separation of the Jerusalem church from Paul's churches"]),
+            mc("What is the Q source?", "A lost collection of sayings that many scholars think Matthew and Luke both used", ["The earliest letter Paul wrote", "A Gospel written by an eyewitness", "The official list of books accepted as scripture"]),
+            mc("Which early Christian view of the afterlife holds that the wicked are ultimately destroyed and cease to exist?", "Annihilation, also called conditional immortality", ["Universal reconciliation", "Eternal conscious torment", "Reincarnation"])
+        ],
+        "Islam": [
+            mc("The word Islam means what?", "Submission to God", ["Recitation", "The pilgrimage", "The community of believers"]),
+            mc("What is the Hajj?", "The pilgrimage to Mecca", ["Fasting from dawn to sunset during Ramadan", "The creed that there is no God but Allah", "Annual charity to the poor"]),
+            mc("What is shirk, the most serious sin in Islam?", "Associating other gods, humans, or any other being with a unitary God", ["Breaking the Ramadan fast", "Charging interest on a loan", "Skipping the Hajj"]),
+            mc("According to the Shia view, who should have led the Muslim community after Muhammad died in 632?", "Ali, and then leaders from the Prophet's family", ["Abu Bakr, chosen by the community", "Any scholar of Islamic law", "A leader chosen by consulting the Quraysh elders"]),
+            mc("Which statement about giving in Islam is correct?", "Sunni give zakat (2.5%), and Shia also give khums (20%)", ["Sunni give khums (20%), and Shia give only zakat", "Both groups give khums and no zakat", "Only Shia give zakat"])
+        ],
+        "Across the Traditions": [
+            mc("Which term is correctly matched with its tradition?", "Moksha and Hinduism", ["Sangha and Judaism", "Shabbat and Islam", "Frith and Buddhism"]),
+            mc("Which term is correctly matched with its tradition?", "Q source and Christianity", ["Hijrah and Heathenry", "Wu wei and Hinduism", "Tikkun olam and Islam"]),
+            mc("Which fast is correctly matched with its tradition?", "Yom Kippur, a 25-hour fast, in Judaism", ["Sawm, a 25-hour fast, in Judaism", "Yom Kippur, a dawn-to-sunset fast during Ramadan, in Islam", "Sawm, a 25-hour fast, in Christianity"]),
+            mc("Which statement about how founders' teachings were recorded is correct?", "The Buddha's teachings were passed down orally for centuries before being written, and the Analects was compiled by Confucius's students after his death", ["The Buddha wrote his teachings himself, and Confucius compiled the Analects during his lifetime", "The Buddha's teachings were never written down, and Laozi wrote the Analects", "The Buddha and Confucius both dictated their teachings to scribes within a year"]),
+            mc("Which statement about the sacred is correct?", "In Daoism, the Dao is the source behind reality and not a god", ["In Heathenry, the gods are all-powerful", "In Islam, Muhammad is divine, as Christians believe Jesus is", "In Chinese thought, Tian is a personal god who speaks directly to individuals"])
+        ]
+    };
+
+    // ==========================================
+    // FINAL JEOPARDY (MULTIPLE CHOICE)
+    // ==========================================
+    const relFinal = mc(
+        "Heathenry's sources and the Gospels both raise questions about who wrote them and when. Which statement is accurate?",
+        "Most Heathen sources were written by Christians or outsiders long after the fact, and the Gospels name no author and are not thought to be by eyewitnesses",
+        ["Heathen sources were written by practitioners as a rule book, and the Gospels were written by eyewitnesses", "Heathen sources were written by practitioners soon after Iceland converted, and the Gospels were written by Paul", "Most Heathen sources are lost entirely, and the Gospels were written within a year of Jesus's death"]
+    );
+
+    // ==========================================
+    // GAME CONFIG
+    // ==========================================
+    const GAMES = {
+        rel: {
+            name: "Comprehensive Review",
+            categories: {
+                1: ["Hinduism", "Buddhism", "Chinese Religion", "Heathenry"],
+                2: ["Judaism", "Christianity", "Islam", "Across the Traditions"]
+            },
+            focus: {
+            "Hinduism": "Moksha, Dharma, Maya, the Bhagavad Gita, and the theories of the Vedic transition",
+            "Buddhism": "The Three Jewels, dukkha, the bodhisattva, Ashoka, and Theravada",
+            "Chinese Religion": "The Dao, xiao, wu wei, the Mandate of Heaven, and the Five Great Relationships",
+            "Heathenry": "Blót, frith, Yule, the problem of sources, and the Nine Noble Virtues",
+            "Judaism": "TaNaKh, kosher, Yom Kippur, the destruction of the Second Temple, and ha-satan",
+            "Christianity": "Pentecost, the synoptic Gospels, the Great Schism, the Q source, and early views of the afterlife",
+            "Islam": "Islam as submission, the Hajj, shirk, the Shia view of succession, and zakat and khums",
+            "Across the Traditions": "Matching terms to traditions, fasts, how founders' teachings were recorded, and ideas of the sacred"
+        },
+            rounds: { 1: rel1Data, 2: rel2Data },
+            final: relFinal
+        }
+    };
+
+    // Categories for a unit in a given round (a plain array means both rounds share one list)
+    function catsFor(game, round) {
+        return Array.isArray(game.categories) ? game.categories : game.categories[round];
+    }
+    // Every category name a unit uses, across both rounds, in order
+    function allCatsFor(game) {
+        if(Array.isArray(game.categories)) return game.categories;
+        const out = [];
+        [1, 2].forEach(r => game.categories[r].forEach(c => { if(out.indexOf(c) === -1) out.push(c); }));
+        return out;
+    }
+
+    const ROUND_VALUES = {
+        1: [200, 400, 600, 800, 1000],
+        2: [400, 800, 1200, 1600, 2000]
+    };
+
+    // ==========================================
+    // STATE & LOCAL STORAGE
+    // ==========================================
+    let state = {
+        unit: 'met',
+        round: 1,
+        gameKey: 'met1',
+        categories: [],
+        isTimed: false,
+        isDouble: false,
+        dailyDouble: null,
+        wager: 0,
+        score: 0,
+        streak: 0,
+        correct: 0,
+        totalQuestions: 0,
+        questionsAsked: 0,
+        currentQuestion: null,
+        timerInterval: null,
+        timeLeft: 20,
+        boardData: {},
+        missedThisGame: [],
+        finalWager: 0,
+        finalQ: null
+    };
+
+    function loadJSON(key, fallback) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : fallback;
+        } catch (e) { return fallback; }
+    }
+    function saveJSON(key, value) {
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage unavailable */ }
+    }
+
+    let tracker = loadJSON('rel100_tracker', []);
+    let bestScores = loadJSON('rel100_best', {});
+
+    function saveTracker() { saveJSON('rel100_tracker', tracker); }
+    function saveBest() { saveJSON('rel100_best', bestScores); }
+
+    function gameTitle() {
+        const g = GAMES[state.unit];
+        return 'REL 100 · Round ' + state.round + ' · ' + g.name;
+    }
+
+    function shuffle(arr) {
+        const a = [...arr];
+        for(let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+    }
+
+    // ==========================================
+    // UI NAVIGATION
+    // ==========================================
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+        clearInterval(state.timerInterval);
+        document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+        document.getElementById('menu-study-count').innerText = tracker.length;
+    }
+
+    function confirmQuit() {
+        if(confirm("Are you sure you want to quit? Your current progress will be lost.")) {
+            showScreen('menu-screen');
+        }
+    }
+
+    // ==========================================
+    // GAME LOGIC
+    // ==========================================
+    function startGame(unit, round, isTimed) {
+        const game = GAMES[unit];
+        state.unit = unit;
+        state.round = round;
+        state.gameKey = unit + round;
+        state.finalQ = game.final;
+        state.categories = catsFor(game, round);
+        state.isTimed = isTimed;
+        state.score = 0;
+        state.streak = 0;
+        state.correct = 0;
+        state.questionsAsked = 0;
+        state.missedThisGame = [];
+        state.boardData = {};
+        state.finalWager = 0;
+
+        const dataPool = game.rounds[round];
+
+        // RANDOMIZE QUESTIONS WITHIN EACH CATEGORY
+        for(let cat of state.categories) {
+            state.boardData[cat] = [...dataPool[cat]].sort(() => 0.5 - Math.random());
+        }
+
+        state.totalQuestions = 20; // 4 categories * 5 questions
+
+        // One true Daily Double per round, somewhere in the lower three rows
+        state.dailyDouble = { cat: Math.floor(Math.random() * state.categories.length), row: 2 + Math.floor(Math.random() * 3) };
+        state.isDouble = false;
+        state.wager = 0;
+
+        document.getElementById('game-label').innerText = gameTitle() + (isTimed ? ' · Lightning' : '');
+
+        showScreen('game-screen');
+        renderBoard();
+        updateHUD();
+    }
+
+    function renderBoard() {
+        const board = document.getElementById('game-board');
+        board.innerHTML = '';
+
+        state.categories.forEach(cat => {
+            let header = document.createElement('div');
+            header.className = 'category-header';
+            header.innerText = cat;
+            board.appendChild(header);
+        });
+
+        const values = ROUND_VALUES[state.round];
+
+        for(let row=0; row<5; row++) {
+            state.categories.forEach((cat, ci) => {
+                let tile = document.createElement('div');
+                tile.className = 'tile';
+                tile.innerText = values[row];
+                if(state.dailyDouble && state.dailyDouble.cat === ci && state.dailyDouble.row === row) tile.dataset.dd = '1';
+
+                let qData = state.boardData[cat][row];
+                tile.dataset.q = JSON.stringify(qData);
+
+                tile.onclick = () => askQuestion(tile);
+                board.appendChild(tile);
+            });
+        }
+    }
+
+    function recordMiss(category, q, a, meta) {
+        let source = gameTitle();
+                state.missedThisGame.push({ category: category, q: q, a: a, source: source });
+    }
+
+    function askQuestion(tileElement) {
+        if(tileElement.classList.contains('used')) return;
+        tileElement.classList.add('used');
+
+        let qData = JSON.parse(tileElement.dataset.q);
+        state.currentQuestion = qData;
+
+        // Find category name
+        let catName = "";
+        for(let c of state.categories) {
+            if(state.boardData[c].some(item => item.q === qData.q)) { catName = c; break; }
+        }
+        state.currentQuestion.category = catName;
+
+        state.isDouble = tileElement.dataset.dd === '1';
+        document.getElementById('q-category').innerText = catName;
+        document.getElementById('q-value').innerText = tileElement.innerText;
+
+        if(state.isDouble) {
+            // Daily Double: wager first, and the question appears only after the wager is locked in.
+            const baseVal = parseInt(tileElement.innerText);
+            const top = ROUND_VALUES[state.round][4];
+            const cap = Math.max(state.score, top);
+            state.wagerCap = cap;
+            document.getElementById('dd-category').innerText = catName;
+            document.getElementById('dd-score').innerText = state.score;
+            document.getElementById('dd-cap').innerText = cap;
+            const input = document.getElementById('dd-wager');
+            input.min = 5; input.max = cap; input.value = Math.min(cap, Math.max(5, baseVal));
+            document.getElementById('dd-modal').classList.add('active');
+            const banner = document.getElementById('double-banner');
+            banner.style.display = 'block';
+            setTimeout(() => banner.style.display = 'none', 2000);
+            return;
+        }
+        presentQuestion();
+    }
+
+    function lockDailyDouble() {
+        const w = parseInt(document.getElementById('dd-wager').value);
+        if(isNaN(w) || w < 5 || w > state.wagerCap) { alert("Please wager between 5 and " + state.wagerCap + "."); return; }
+        state.wager = w;
+        document.getElementById('dd-modal').classList.remove('active');
+        presentQuestion();
+    }
+
+    function presentQuestion() {
+        let qData = state.currentQuestion;
+        if(state.isDouble) document.getElementById('q-value').innerText = 'Daily Double · wager ' + state.wager;
+        document.getElementById('q-text').innerText = qData.q;
+
+        // Shuffle and render choices
+        let shuffledChoices = [...qData.choices].sort(() => 0.5 - Math.random());
+        const choicesContainer = document.getElementById('q-choices');
+        choicesContainer.innerHTML = '';
+
+        shuffledChoices.forEach(choice => {
+            let btn = document.createElement('button');
+            btn.className = 'choice-btn';
+            btn.innerText = choice.text;
+            btn.onclick = () => handleChoice(btn, choice.c === 1);
+            choicesContainer.appendChild(btn);
+        });
+
+        document.getElementById('q-actions-post').style.display = 'none';
+        document.getElementById('question-modal').classList.add('active');
+
+        if(state.isTimed) startTimer(20);
+    }
+
+    function handleChoice(btn, isCorrect) {
+        clearInterval(state.timerInterval);
+        document.getElementById('timer-container').style.display = 'none';
+
+        document.querySelectorAll('#q-choices .choice-btn').forEach(b => b.disabled = true);
+
+        if(isCorrect) {
+            btn.classList.add('correct');
+        } else {
+            btn.classList.add('incorrect');
+            let correctText = state.currentQuestion.choices.find(c => c.c === 1).text;
+            document.querySelectorAll('#q-choices .choice-btn').forEach(b => {
+                if(b.innerText === correctText) b.classList.add('correct');
+            });
+            state.streak = 0;
+            recordMiss(state.currentQuestion.category, state.currentQuestion.q, correctText, state.currentQuestion);
+        }
+
+        document.getElementById('q-actions-post').style.display = 'block';
+    }
+
+    function startTimer(seconds) {
+        state.timeLeft = seconds;
+        let container = document.getElementById('timer-container');
+        let fill = document.getElementById('timer-fill');
+        container.style.display = 'block';
+        fill.style.width = '100%';
+        fill.className = 'timer-fill';
+
+        clearInterval(state.timerInterval);
+        state.timerInterval = setInterval(() => {
+            state.timeLeft--;
+            let pct = (state.timeLeft / seconds) * 100;
+            fill.style.width = pct + '%';
+
+            if(pct <= 30) fill.className = 'timer-fill danger';
+            else if(pct <= 60) fill.className = 'timer-fill warning';
+
+            if(state.timeLeft <= 0) {
+                clearInterval(state.timerInterval);
+                handleTimeUp();
+            }
+        }, 1000);
+    }
+
+    function handleTimeUp() {
+        clearInterval(state.timerInterval);
+        document.getElementById('timer-container').style.display = 'none';
+
+        let correctText = state.currentQuestion.choices.find(c => c.c === 1).text;
+        document.querySelectorAll('#q-choices .choice-btn').forEach(b => {
+            b.disabled = true;
+            if(b.innerText === correctText) b.classList.add('correct');
+        });
+
+        state.streak = 0;
+        recordMiss(state.currentQuestion.category, state.currentQuestion.q, correctText, state.currentQuestion);
+
+        document.getElementById('q-actions-post').style.display = 'block';
+    }
+
+    function nextQuestion() {
+        document.getElementById('question-modal').classList.remove('active');
+        state.questionsAsked++;
+
+        let wasMissed = state.missedThisGame.some(m => m.q === state.currentQuestion.q);
+
+        if(!wasMissed) {
+            let baseVal = parseInt(document.getElementById('q-value').innerText);
+            let points = state.isDouble ? state.wager : baseVal;
+            state.score += points;
+            state.correct++;
+            state.streak++;
+        } else if(state.isDouble) {
+            state.score -= state.wager;   // a missed Daily Double costs the wager
+        }
+        state.isDouble = false;
+
+        updateHUD();
+
+        if(state.questionsAsked >= state.totalQuestions) {
+            startFinalJeopardy();
+        }
+    }
+
+    function updateHUD() {
+        document.getElementById('hud-score').innerText = state.score;
+        document.getElementById('hud-streak').innerText = state.streak;
+        document.getElementById('hud-best').innerText = bestScores[state.gameKey] || 0;
+        document.getElementById('hud-study').innerText = tracker.length;
+    }
+
+    // ==========================================
+    // FINAL JEOPARDY (MULTIPLE CHOICE)
+    // ==========================================
+    function startFinalJeopardy() {
+        document.getElementById('final-unit-label').innerText = 'REL 100 · Round ' + state.round;
+        document.getElementById('final-current-score').innerText = state.score;
+        document.getElementById('final-wager').max = Math.max(0, state.score);
+        document.getElementById('final-wager').value = 0;
+        document.getElementById('final-modal').classList.add('active');
+    }
+
+    function lockWager() {
+        let wager = parseInt(document.getElementById('final-wager').value);
+        if(isNaN(wager) || wager < 0) { alert("Please enter a valid wager."); return; }
+        if(wager > Math.max(0, state.score)) { alert("You cannot wager more than your current score!"); return; }
+
+        state.finalWager = wager;
+        document.getElementById('final-modal').classList.remove('active');
+
+        const finalQ = state.finalQ;
+        state.currentFinal = finalQ;
+
+        document.getElementById('final-wager-display').innerText = wager;
+        document.getElementById('final-q-text').innerText = finalQ.q;
+
+        const container = document.getElementById('final-choices');
+        container.innerHTML = '';
+        [...finalQ.choices].sort(() => 0.5 - Math.random()).forEach(choice => {
+            let btn = document.createElement('button');
+            btn.className = 'choice-btn';
+            btn.innerText = choice.text;
+            btn.onclick = () => handleFinalChoice(btn, choice.c === 1);
+            container.appendChild(btn);
+        });
+
+        document.getElementById('final-result').style.display = 'none';
+        document.getElementById('final-continue-btn').style.display = 'none';
+        document.getElementById('final-q-modal').classList.add('active');
+    }
+
+    function handleFinalChoice(btn, isCorrect) {
+        document.querySelectorAll('#final-choices .choice-btn').forEach(b => b.disabled = true);
+
+        const correctText = state.currentFinal.choices.find(c => c.c === 1).text;
+        const resultEl = document.getElementById('final-result');
+
+        if(isCorrect) {
+            btn.classList.add('correct');
+            state.score += state.finalWager;
+            state.correct++;
+            resultEl.className = 'final-result win';
+            resultEl.innerText = 'Correct! You won ' + state.finalWager + ' points.';
+        } else {
+            btn.classList.add('incorrect');
+            document.querySelectorAll('#final-choices .choice-btn').forEach(b => {
+                if(b.innerText === correctText) b.classList.add('correct');
+            });
+            state.score -= state.finalWager;
+            recordMiss("Final Jeopardy", state.currentFinal.q, correctText, state.currentFinal);
+            resultEl.className = 'final-result lose';
+            resultEl.innerText = 'Not quite. You lost ' + state.finalWager + ' points.';
+        }
+        state.totalQuestions++;
+
+        resultEl.style.display = 'block';
+        document.getElementById('final-continue-btn').style.display = 'inline-block';
+    }
+
+    function finishGame() {
+        document.getElementById('final-q-modal').classList.remove('active');
+
+        state.missedThisGame.forEach(q => {
+            if(!tracker.find(t => t.q === q.q)) {
+                tracker.push(q);
+            }
+        });
+        saveTracker();
+
+        if(state.score > (bestScores[state.gameKey] || 0)) {
+            bestScores[state.gameKey] = state.score;
+            saveBest();
+            document.getElementById('high-score-msg').style.display = 'block';
+        } else {
+            document.getElementById('high-score-msg').style.display = 'none';
+        }
+
+        document.getElementById('final-score').innerText = state.score;
+        document.getElementById('final-correct').innerText = state.correct;
+        document.getElementById('final-total').innerText = state.totalQuestions;
+        let acc = state.totalQuestions > 0 ? Math.round((state.correct / state.totalQuestions) * 100) : 0;
+        document.getElementById('final-accuracy').innerText = acc + '%';
+        document.getElementById('complete-modal').classList.add('active');
+    }
+
+    function playAgain() {
+        document.getElementById('complete-modal').classList.remove('active');
+        startGame(state.unit, state.round, state.isTimed);
+    }
+
+    // ==========================================
+    // STUDY TRACKER
+    // ==========================================
+    function showTracker() {
+        document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+        showScreen('tracker-screen');
+        renderTracker();
+    }
+
+    function renderFocusPanel() {
+        const panel = document.getElementById('focus-panel');
+        let units = '';
+        Object.keys(GAMES).forEach(unit => {
+            const g = GAMES[unit];
+            const counts = {};
+            const cats = allCatsFor(g);
+            cats.forEach(c => { counts[c] = 0; });
+            tracker.forEach(item => {
+                if(!Object.prototype.hasOwnProperty.call(counts, item.category)) return; // skips Final Jeopardy
+                // Older saved entries have no source label, so only trust them when the category is unique to this unit.
+                const inUnit = item.source ? item.source.indexOf(g.name) !== -1 : item.category !== 'Mixed Bag';
+                if(inUnit) counts[item.category]++;
+            });
+            const rows = cats.map(c => ({
+                cat: c,
+                missed: counts[c],
+                total: [1, 2].reduce((n, r) => n + (g.rounds[r][c] ? g.rounds[r][c].length : 0), 0)
+            }));
+            if(rows.every(r => r.missed === 0)) return;
+            rows.sort((a, b) => b.missed - a.missed);
+            const top = rows[0].missed;
+
+            units += '<div class="focus-unit-title">' + g.name + '</div>';
+            rows.forEach(r => {
+                const isTop = r.missed === top;
+                units += '<div class="focus-row' + (isTop ? ' top' : '') + '">' +
+                    '<div class="focus-name">' + r.cat + (isTop ? '<span class="focus-badge">Focus here first</span>' : '') +
+                    '<small>' + g.focus[r.cat] + '</small></div>' +
+                    '<div class="focus-bar"><span style="width:' + Math.round((r.missed / r.total) * 100) + '%"></span></div>' +
+                    '<div class="focus-count">' + r.missed + ' of ' + r.total + ' missed</div>' +
+                    '</div>';
+            });
+        });
+
+        if(!units) { panel.innerHTML = ''; return; }
+        panel.innerHTML = '<div class="focus-card"><h3>Where to focus your studying</h3>' +
+            '<p class="focus-note">Based on the questions still in your tracker. Remove a question once you know it and this list updates.</p>' +
+            units + '</div>';
+    }
+
+    function renderTracker() {
+        renderFocusPanel();
+        const list = document.getElementById('tracker-list');
+        list.innerHTML = '';
+        if(tracker.length === 0) {
+            list.innerHTML = '<p style="text-align: center; opacity: 0.6;">No missed questions yet! Keep playing to build your study list.</p>';
+            return;
+        }
+        tracker.forEach((item, index) => {
+            let div = document.createElement('div');
+            div.className = 'tracker-item';
+            const heading = item.source ? item.source + ' · ' + item.category : item.category;
+            div.innerHTML = `
+                <h4>${heading}</h4>
+                <p><strong>Q:</strong> ${item.q}</p>
+                <p class="correct"><strong>A:</strong> ${item.a}</p>
+                <button class="btn btn-danger" style="padding: 5px 10px; font-size: 0.8rem; margin-top: 10px;" onclick="removeFromTracker(${index})">Remove from Tracker</button>
+            `;
+            list.appendChild(div);
+        });
+    }
+
+    function removeFromTracker(index) {
+        tracker.splice(index, 1);
+        saveTracker();
+        renderTracker();
+        document.getElementById('menu-study-count').innerText = tracker.length;
+    }
+
+    function resetTracker() {
+        if(confirm("Are you sure you want to delete ALL tracked questions? This cannot be undone.")) {
+            tracker = [];
+            saveTracker();
+            renderTracker();
+            document.getElementById('menu-study-count').innerText = 0;
+        }
+    }
+
+    // Init
+    document.getElementById('menu-study-count').innerText = tracker.length;
+</script>
+</body>
+</html>
