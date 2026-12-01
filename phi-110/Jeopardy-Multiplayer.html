@@ -113,6 +113,8 @@
     .neg { color: var(--accent-red); font-weight: 700; }
     .dim { color: #8a93a8; }
     .note { font-size: 0.85rem; color: var(--text-mid); }
+    .buzz-btn { font-size: 2rem; letter-spacing: 0.12em; padding: 26px 10px; background: #d93a3a; color: #fff; margin: 14px 0 8px; box-shadow: 0 6px 0 #8f2020; }
+    .buzz-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #8f2020; }
 
     /* Finished */
     .rank { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-radius: var(--radius-sm); background: rgba(255,255,255,0.06); margin: 6px 0; font-weight: 700; }
@@ -138,7 +140,7 @@
     <div id="home" class="screen active">
         <div class="card narrow">
             <h3>Play with friends</h3>
-            <p>Up to 3 players, each on their own phone. Everyone answers every question, and the first correct answer takes control of the board.</p>
+            <p>Up to 3 players, each on their own phone. Buzz in to answer. There is no time limit to buzz. The first to buzz gets 10 seconds to pick an answer, a wrong answer or running out of time costs the clue's points, and a correct answer takes control of the board.</p>
             <label class="field" for="name">Your name</label>
             <input type="text" id="name" maxlength="20" autocomplete="off" placeholder="Name shown to other players">
         </div>
@@ -433,7 +435,11 @@ function totalSecs() {
 function uiTick() {
     const rem = remainingSecs();
     const bars = document.querySelectorAll('.mp-fill');
-    if (rem === null || !S.room) { return; }
+    if (rem === null || !S.room) {
+        // An open buzz window has no timer, so check in now and then in case everyone left who could still buzz.
+        if (S.room && S.room.buzz && S.room.phase === 'question' && !S.room.buzzer_id && Date.now() - lastTick > 6000) maybeTick();
+        return;
+    }
     const pct = Math.max(0, Math.min(100, (rem / totalSecs()) * 100));
     bars.forEach(f => {
         f.style.width = pct + '%';
@@ -562,7 +568,7 @@ function renderStatus() {
     switch (r.phase) {
         case 'board': t = iPick ? 'Your turn. Pick a tile.' : nameOf(r.picker_id) + ' is choosing a tile...'; break;
         case 'wager': t = iPick ? 'Daily Double! Place your wager.' : nameOf(r.picker_id) + ' found the Daily Double!'; break;
-        case 'question': t = tileNow()?.is_daily_double ? (iPick ? 'Daily Double. Answer carefully.' : nameOf(r.picker_id) + ' is answering the Daily Double') : 'Answer before time runs out'; break;
+        case 'question': t = (r.buzz && !tileNow()?.is_daily_double) ? (!r.buzzer_id ? (mine && mine.has_answered ? 'You are locked out of this clue' : 'Buzz in!') : (mine && r.buzzer_id === mine.id ? 'You buzzed in. Answer now!' : nameOf(r.buzzer_id) + ' buzzed in')) : tileNow()?.is_daily_double ? (iPick ? 'Daily Double. Answer carefully.' : nameOf(r.picker_id) + ' is answering the Daily Double') : 'Answer before time runs out'; break;
         case 'reveal': t = nameOf(r.picker_id) + ' has control'; break;
         case 'final_wager': t = 'Final Jeopardy. Place your wager.'; break;
         case 'final_question': t = 'Final Jeopardy. Choose your answer.'; break;
@@ -643,6 +649,26 @@ function renderModal() {
             html += '<p><strong>' + esc(nameOf(r.picker_id)) + '</strong> is deciding on a wager...</p>';
         }
     }
+    else if (r.phase === 'question' && tile && r.buzz && !tile.is_daily_double) {
+        const bz = r.buzzer_id, iBuzzed = !!mine && bz === mine.id;
+        const lockedOut = !!mine && mine.has_answered;
+        const wrongs = S.results.filter(x => x.tile_id === tile.id && x.correct === false);
+        const picked = myPicks[tile.id];
+        key = 'bz:' + tile.id + ':' + (bz || '-') + ':' + (lockedOut ? 'L' : 'o') + ':' + wrongs.length + ':' + (picked === undefined ? '-' : picked) + ':' + (tile.choices ? 'c' : 'n');
+        html = (bz ? barHTML() : '') + '<h2>' + esc(tile.category) + '</h2><div class="val">' + tile.value + '</div><p class="qtext">' + esc(tile.q) + '</p>';
+        if (wrongs.length) {
+            html += '<div class="results">' + wrongs.map(x => '<div class="row"><span>' + esc(nameOfResult(x)) + ' <span class="dim">' + (x.answered ? 'answered wrong' : 'ran out of time') + '</span></span><span class="neg">' + x.delta + '</span></div>').join('') + '</div>';
+        }
+        if (!bz) {
+            html += lockedOut
+                ? '<p class="note">You are locked out of this clue. Waiting for the others...</p>'
+                : '<button class="btn buzz-btn btn-block" onclick="buzz()">BUZZ</button><button class="btn btn-secondary btn-block" onclick="passClue()">Pass on this clue</button><p class="note">No time limit to buzz. First to buzz gets 10 seconds to answer. A wrong answer or running out of time costs ' + tile.value + ' points. On a keyboard, press the space bar to buzz.</p>';
+        } else if (iBuzzed) {
+            html += '<p class="note"><strong>You buzzed in.</strong> Choose your answer.</p>' + choicesHTML(tile, picked === undefined ? { mode: 'play' } : { mode: 'locked', picked: picked });
+        } else {
+            html += '<p class="note"><strong>' + esc(nameOf(bz)) + '</strong> buzzed in first.</p>' + choicesHTML(tile, { mode: 'watch' });
+        }
+    }
     else if (r.phase === 'question' && tile) {
         const dd = tile.is_daily_double, canAnswer = !dd || iPick;
         const picked = myPicks[tile.id];
@@ -667,13 +693,13 @@ function renderModal() {
         const correct = rs.length ? rs[0].correct_answer : '';
         html = barHTML() + '<h2>' + esc(tile.category) + '</h2><div class="val">' + (tile.is_daily_double ? 'Daily Double' : tile.value) + '</div>' +
             '<p class="qtext">' + esc(tile.q) + '</p>' +
-            choicesHTML(tile, { mode: 'reveal', correct: correct, myChoice: my ? my.choice : undefined, results: rs }) +
+            (tile.choices ? choicesHTML(tile, { mode: 'reveal', correct: correct, myChoice: my ? my.choice : undefined, results: rs }) : '<p class="note">Correct answer: <strong>' + esc(correct) + '</strong></p>') +
             '<div class="results">' + S.players.filter(p => rs.find(x => x.player_id === p.id)).map(p => {
                 const x = rs.find(y => y.player_id === p.id);
                 const d = x.delta === 0 ? '<span class="dim">' + (x.answered ? '0' : 'no answer') + '</span>' : '<span class="' + (x.delta > 0 ? 'pos' : 'neg') + '">' + (x.delta > 0 ? '+' : '') + x.delta + '</span>';
                 return '<div class="row"><span>' + esc(p.name) + (x.wager != null ? ' <span class="dim">(wagered ' + x.wager + ')</span>' : '') + '</span><span>' + d + ' <span class="dim">→ ' + x.score_after + '</span></span></div>';
             }).join('') + '</div>' +
-            '<p class="note">' + esc(nameOf(r.picker_id)) + ' picks next.</p>';
+            '<p class="note">' + (r.buzz && !tile.is_daily_double && !rs.some(x => x.correct === true) ? 'Nobody got it. ' + esc(nameOf(r.picker_id)) + ' picks again.' : esc(nameOf(r.picker_id)) + ' picks next.') + '</p>';
     }
     else if (r.phase === 'final_wager' && tile) {
         const sc = mine ? mine.score : 0;
@@ -721,6 +747,27 @@ async function lockFinalWager() {
     if (busy) return; busy = true;
     try { await rpc('jeopardy_final_wager', { p_room: sess.roomId, p_player: sess.playerId, p_wager: v }); await fetchAll(); }
     catch (e) { toast(e.message); fetchAll(); }
+    busy = false;
+}
+async function buzz() {
+    const r = S.room, tile = tileNow();
+    if (busy || !r || r.phase !== 'question' || r.buzzer_id || !tile) return;
+    busy = true;
+    try { await rpc('jeopardy_buzz', { p_room: sess.roomId, p_player: sess.playerId }); }
+    catch (e) { toast(e.message); }
+    await fetchAll();
+    busy = false;
+}
+document.addEventListener('keydown', e => {
+    if (e.code === 'Space' && S.room && S.room.buzz && S.room.phase === 'question' && !S.room.buzzer_id && !/INPUT|TEXTAREA/.test((e.target.tagName || ''))) { e.preventDefault(); buzz(); }
+});
+async function passClue() {
+    const r = S.room;
+    if (busy || !r || r.phase !== 'question' || r.buzzer_id) return;
+    busy = true;
+    try { await rpc('jeopardy_pass', { p_room: sess.roomId, p_player: sess.playerId }); }
+    catch (e) { toast(e.message); }
+    await fetchAll();
     busy = false;
 }
 async function answer(i) {
