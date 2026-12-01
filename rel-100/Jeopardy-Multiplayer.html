@@ -140,7 +140,7 @@
     <div id="home" class="screen active">
         <div class="card narrow">
             <h3>Play with friends</h3>
-            <p>Up to 3 players, each on their own phone. Buzz in to answer. The first to buzz gets 7 seconds to pick an answer, a wrong answer or running out of time costs the clue's points, and a correct answer takes control of the board.</p>
+            <p>Up to 3 players, each on their own phone. Buzz in to answer. There is no time limit to buzz. The first to buzz gets 10 seconds to pick an answer, a wrong answer or running out of time costs the clue's points, and a correct answer takes control of the board.</p>
             <label class="field" for="name">Your name</label>
             <input type="text" id="name" maxlength="20" autocomplete="off" placeholder="Name shown to other players">
         </div>
@@ -425,7 +425,11 @@ function totalSecs() {
 function uiTick() {
     const rem = remainingSecs();
     const bars = document.querySelectorAll('.mp-fill');
-    if (rem === null || !S.room) { return; }
+    if (rem === null || !S.room) {
+        // An open buzz window has no timer, so check in now and then in case everyone left who could still buzz.
+        if (S.room && S.room.buzz && S.room.phase === 'question' && !S.room.buzzer_id && Date.now() - lastTick > 6000) maybeTick();
+        return;
+    }
     const pct = Math.max(0, Math.min(100, (rem / totalSecs()) * 100));
     bars.forEach(f => {
         f.style.width = pct + '%';
@@ -641,14 +645,14 @@ function renderModal() {
         const wrongs = S.results.filter(x => x.tile_id === tile.id && x.correct === false);
         const picked = myPicks[tile.id];
         key = 'bz:' + tile.id + ':' + (bz || '-') + ':' + (lockedOut ? 'L' : 'o') + ':' + wrongs.length + ':' + (picked === undefined ? '-' : picked) + ':' + (tile.choices ? 'c' : 'n');
-        html = barHTML() + '<h2>' + esc(tile.category) + '</h2><div class="val">' + tile.value + '</div><p class="qtext">' + esc(tile.q) + '</p>';
+        html = (bz ? barHTML() : '') + '<h2>' + esc(tile.category) + '</h2><div class="val">' + tile.value + '</div><p class="qtext">' + esc(tile.q) + '</p>';
         if (wrongs.length) {
             html += '<div class="results">' + wrongs.map(x => '<div class="row"><span>' + esc(nameOfResult(x)) + ' <span class="dim">' + (x.answered ? 'answered wrong' : 'ran out of time') + '</span></span><span class="neg">' + x.delta + '</span></div>').join('') + '</div>';
         }
         if (!bz) {
             html += lockedOut
                 ? '<p class="note">You are locked out of this clue. Waiting for the others...</p>'
-                : '<button class="btn buzz-btn btn-block" onclick="buzz()">BUZZ</button><p class="note">First to buzz gets 7 seconds to answer. A wrong answer or running out of time costs ' + tile.value + ' points. On a keyboard, press the space bar.</p>';
+                : '<button class="btn buzz-btn btn-block" onclick="buzz()">BUZZ</button><button class="btn btn-secondary btn-block" onclick="passClue()">Pass on this clue</button><p class="note">No time limit to buzz. First to buzz gets 10 seconds to answer. A wrong answer or running out of time costs ' + tile.value + ' points. On a keyboard, press the space bar to buzz.</p>';
         } else if (iBuzzed) {
             html += '<p class="note"><strong>You buzzed in.</strong> Choose your answer.</p>' + choicesHTML(tile, picked === undefined ? { mode: 'play' } : { mode: 'locked', picked: picked });
         } else {
@@ -747,6 +751,15 @@ async function buzz() {
 document.addEventListener('keydown', e => {
     if (e.code === 'Space' && S.room && S.room.buzz && S.room.phase === 'question' && !S.room.buzzer_id && !/INPUT|TEXTAREA/.test((e.target.tagName || ''))) { e.preventDefault(); buzz(); }
 });
+async function passClue() {
+    const r = S.room;
+    if (busy || !r || r.phase !== 'question' || r.buzzer_id) return;
+    busy = true;
+    try { await rpc('jeopardy_pass', { p_room: sess.roomId, p_player: sess.playerId }); }
+    catch (e) { toast(e.message); }
+    await fetchAll();
+    busy = false;
+}
 async function answer(i) {
     const tile = tileNow(); if (!tile || myPicks[tile.id] !== undefined) return;
     myPicks[tile.id] = i;
